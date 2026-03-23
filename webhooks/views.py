@@ -1,41 +1,44 @@
+# webhooks/views.py
 import json
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from .utils import send_telegram_alert
 
+
 @csrf_exempt
 @require_POST
-def gitlab_listener(request):
+def github_listener(request):
     try:
-        # Parse the incoming JSON payload from GitLab
+        # Parse the incoming JSON payload from GitHub
         payload = json.loads(request.body)
 
-        # Check if the event is related to a Merge Request
-        if payload.get('object_kind') == 'merge_request':
-            mr_attrs = payload.get('object_attributes', {})
+        # GitHub payloads for PRs always contain a 'pull_request' key
+        if 'pull_request' in payload:
+            action = payload.get('action', 'updated')  # e.g., 'opened', 'closed', 'synchronize'
+            pr_data = payload.get('pull_request', {})
 
-            mr_title = mr_attrs.get('title', 'Unknown MR')
-            mr_url = mr_attrs.get('url', '#')
-            mr_state = mr_attrs.get('state', 'unknown')
-            action = mr_attrs.get('action', 'updated')
-            author = payload.get('user', {}).get('name', 'Unknown User')
+            pr_title = pr_data.get('title', 'Unknown PR')
+            pr_url = pr_data.get('html_url', '#')
+            pr_state = pr_data.get('state', 'unknown')
+            author = pr_data.get('user', {}).get('login', 'Unknown User')
 
-            # Format the alert message
+            # Format the Telegram alert message
             alert_text = (
-                f"🚨 *Simba Node Alert*\n\n"
-                f"*Event:* MR {action.capitalize()}\n"
+                f"🚨 *Guardian Node Alert*\n\n"
+                f"*Event:* PR {action.capitalize()}\n"
                 f"*Author:* {author}\n"
-                f"*Title:* {mr_title}\n"
-                f"*State:* {mr_state.capitalize()}\n\n"
-                f"[View Merge Request]({mr_url})"
+                f"*Title:* {pr_title}\n"
+                f"*State:* {pr_state.capitalize()}\n\n"
+                f"[View Pull Request]({pr_url})"
             )
 
-            # Fire the alert
+            # Fire the alert to your phone
             send_telegram_alert(alert_text)
-            print(f"Processed MR event: {mr_title}")
+            print(f"Processed GitHub PR event: {pr_title}")
 
-        return JsonResponse({'status': 'success', 'message': 'Webhook received and processed'})
+        # Always return a 200 OK so GitHub knows we received it
+        return JsonResponse({'status': 'success', 'message': 'GitHub Webhook received'})
 
     except json.JSONDecodeError:
         return JsonResponse({'status': 'error', 'message': 'Invalid JSON payload'}, status=400)

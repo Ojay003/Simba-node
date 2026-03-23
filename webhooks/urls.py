@@ -2,5 +2,5 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('gitlab/', views.gitlab_listener, name='gitlab_listener'),
+        path('github/', views.github_listener, name='github_listener'),
 ]
