@@ -40,6 +40,8 @@ INSTALLED_APPS = [
     'webhooks',
 ]
 ALLOWED_HOSTS = ['*']
+CSRF_TRUSTED_ORIGINS = ['https://*.run.app']
+
 
 
 MIDDLEWARE = [
