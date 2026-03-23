@@ -4,13 +4,14 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 from .utils import send_telegram_alert
+from .models import SecurityAlert
+from django.shortcuts import render
 
 
 @csrf_exempt
 @require_POST
 def github_listener(request):
     try:
-        # Parse the incoming JSON payload from GitHub
         payload = json.loads(request.body)
 
         # GitHub payloads for PRs always contain a 'pull_request' key
@@ -23,14 +24,21 @@ def github_listener(request):
             pr_state = pr_data.get('state', 'unknown')
             author = pr_data.get('user', {}).get('login', 'Unknown User')
 
-            # Format the Telegram alert message
+            #  Telegram alert message
             alert_text = (
-                f"🚨 *Guardian Node Alert*\n\n"
+                f"🚨 *Simba Node Alert*\n\n"
                 f"*Event:* PR {action.capitalize()}\n"
                 f"*Author:* {author}\n"
                 f"*Title:* {pr_title}\n"
                 f"*State:* {pr_state.capitalize()}\n\n"
                 f"[View Pull Request]({pr_url})"
+            )
+
+            SecurityAlert.objects.create(
+                title=pr_title,
+                author=author,
+                pr_url=pr_url,
+                action=action
             )
 
             # Fire the alert to your phone
@@ -45,3 +53,8 @@ def github_listener(request):
     except Exception as e:
         print(f"Server error: {e}")
         return JsonResponse({'status': 'error', 'message': 'Internal server error'}, status=500)
+
+
+def dashboard(request):
+    recent_alerts = SecurityAlert.objects.order_by('-timestamp')[:10]
+    return render(request, 'dashboard.html', {'alerts': recent_alerts})
